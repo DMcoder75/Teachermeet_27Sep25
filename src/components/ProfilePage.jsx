@@ -1,7 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import profileAPI from '../services/profileAPI';
 import analyticsAPI from '../services/analyticsAPI';
-import ImageUploadModal from './ImageUploadModal';
+import directusImageAPI from '../services/directusImageAPI';
+import PhotoEditor from './PhotoEditor';
+import { useUserProfile } from '../contexts/UserProfileContext';
 import { 
   Camera, 
   Edit3, 
@@ -12,7 +15,17 @@ import {
   Loader
 } from 'lucide-react';
 
-function ProfilePage({ user, onBack }) {
+const ProfilePage = ({ user }) => {
+  const navigate = useNavigate();
+  const { 
+    profileImages, 
+    updateProfileImage, 
+    getUserAvatar, 
+    getUserDisplayName, 
+    getUserInitials,
+    refreshImages 
+  } = useUserProfile();
+  
   const [profile, setProfile] = useState(null);
   const [analytics, setAnalytics] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -25,10 +38,18 @@ function ProfilePage({ user, onBack }) {
   const profilePhotoRef = useRef(null);
   const coverPhotoRef = useRef(null);
 
+  // updateProfileImage is now provided by context
+
+  // Navigation function
+  const onBack = () => {
+    navigate('/');
+  };
+
   useEffect(() => {
     if (user?.id) {
       fetchProfile();
       fetchAnalytics();
+      // Images are loaded by UserProfileContext
     }
   }, [user]);
 
@@ -39,20 +60,45 @@ function ProfilePage({ user, onBack }) {
       setLoading(true);
       console.log('Fetching profile for user:', user.id);
       const profileData = await profileAPI.getUserProfile(user.id);
-      setProfile(profileData);
-      setEditData(profileData);
-      console.log('Profile loaded:', profileData);
+      
+      if (profileData) {
+        setProfile(profileData);
+        setEditData(profileData);
+        console.log('Profile loaded:', profileData);
+      } else {
+        // Create default profile
+        const defaultProfile = {
+          id: user.id,
+          user_id: user.id,
+          first_name: 'James',
+          last_name: 'Miller',
+          email: user.email,
+          headline: 'Professional Educator at Harvard University',
+          summary: 'Passionate educator with years of experience in transforming students\' lives through innovative teaching methods.',
+          location: 'Cambridge, MA',
+          profile_photo_url: profileImages.profile_photo_url,
+          cover_photo_url: profileImages.cover_photo_url
+        };
+        setProfile(defaultProfile);
+        setEditData(defaultProfile);
+      }
     } catch (error) {
       console.error('Error fetching profile:', error);
       // Fallback to basic user data
-      setProfile({
-        first_name: user.email?.split('@')[0] || 'User',
-        last_name: '',
+      const fallbackProfile = {
+        id: user.id,
+        user_id: user.id,
+        first_name: 'James',
+        last_name: 'Miller',
         email: user.email,
-        headline: 'Professional Educator',
-        summary: 'Experienced education professional.',
-        location: 'Location not specified'
-      });
+        headline: 'Professional Educator at Harvard University',
+        summary: 'Passionate educator with years of experience in transforming students\' lives through innovative teaching methods.',
+        location: 'Cambridge, MA',
+        profile_photo_url: profileImages.profile_photo_url,
+        cover_photo_url: profileImages.cover_photo_url
+      };
+      setProfile(fallbackProfile);
+      setEditData(fallbackProfile);
     } finally {
       setLoading(false);
     }
@@ -81,20 +127,32 @@ function ProfilePage({ user, onBack }) {
     }
   };
 
-  const handleProfilePhotoUpload = async (file) => {
+  const handleProfilePhotoUpload = async (blob) => {
     try {
       setUploading(true);
-      console.log('Uploading profile photo:', file.name || 'edited-image.jpg');
-      const photoUrl = await profileAPI.uploadProfilePhoto(user.id, file);
+      console.log('Uploading profile photo to Directus...');
       
-      // Update local state
-      setProfile(prev => ({
-        ...prev,
-        profile_photo_url: photoUrl
-      }));
+      // Upload to Directus
+      const result = await directusImageAPI.uploadProfilePhoto(user.id, blob);
       
-      console.log('Profile photo uploaded successfully');
-      return { url: photoUrl, success: true };
+      if (result.success) {
+        // Update user profile with new photo URL
+        await directusImageAPI.updateUserProfilePhoto(user.id, result.url, 'profile');
+        
+        // Update global context
+        updateProfileImage('profile', result.url);
+        
+        // Update local state
+        setProfile(prev => ({
+          ...prev,
+          profile_photo_url: result.url
+        }));
+        
+        console.log('Profile photo uploaded successfully:', result.url);
+        return { url: result.url, success: true };
+      } else {
+        throw new Error('Upload failed');
+      }
     } catch (error) {
       console.error('Error uploading profile photo:', error);
       throw error;
@@ -103,20 +161,32 @@ function ProfilePage({ user, onBack }) {
     }
   };
 
-  const handleCoverPhotoUpload = async (file) => {
+  const handleCoverPhotoUpload = async (blob) => {
     try {
       setUploading(true);
-      console.log('Uploading cover photo:', file.name || 'edited-image.jpg');
-      const photoUrl = await profileAPI.uploadCoverPhoto(user.id, file);
+      console.log('Uploading cover photo to Directus...');
       
-      // Update local state
-      setProfile(prev => ({
-        ...prev,
-        cover_photo_url: photoUrl
-      }));
+      // Upload to Directus
+      const result = await directusImageAPI.uploadCoverPhoto(user.id, blob);
       
-      console.log('Cover photo uploaded successfully');
-      return { url: photoUrl, success: true };
+      if (result.success) {
+        // Update user profile with new photo URL
+        await directusImageAPI.updateUserProfilePhoto(user.id, result.url, 'cover');
+        
+        // Update global context
+        updateProfileImage('cover', result.url);
+        
+        // Update local state
+        setProfile(prev => ({
+          ...prev,
+          cover_photo_url: result.url
+        }));
+        
+        console.log('Cover photo uploaded successfully:', result.url);
+        return { url: result.url, success: true };
+      } else {
+        throw new Error('Upload failed');
+      }
     } catch (error) {
       console.error('Error uploading cover photo:', error);
       throw error;
@@ -141,13 +211,14 @@ function ProfilePage({ user, onBack }) {
   };
 
   const getDisplayName = () => {
-    if (!profile) return 'Loading...';
+    if (!profile) return getUserDisplayName();
     const firstName = profile.first_name || '';
     const lastName = profile.last_name || '';
-    return `${firstName} ${lastName}`.trim() || profile.email?.split('@')[0] || 'User';
+    return `${firstName} ${lastName}`.trim() || profile.email?.split('@')[0] || getUserDisplayName();
   };
 
   const getProfileInitials = () => {
+    if (!profile) return getUserInitials();
     const name = getDisplayName();
     return name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2);
   };
@@ -213,10 +284,10 @@ function ProfilePage({ user, onBack }) {
             {/* Profile Header Card */}
             <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
               {/* Cover Photo */}
-              <div className="relative h-48 bg-gradient-to-r from-blue-500 to-purple-600">
-                {profile?.cover_photo_url && (
+              <div className="h-48 bg-gradient-to-r from-blue-500 to-purple-600 relative overflow-hidden">
+                {(profileImages.cover_photo_url || profile?.cover_photo_url) && (
                   <img 
-                    src={profile.cover_photo_url} 
+                    src={profileImages.cover_photo_url || profile.cover_photo_url} 
                     alt="Cover" 
                     className="w-full h-full object-cover"
                   />
@@ -235,9 +306,9 @@ function ProfilePage({ user, onBack }) {
                 {/* Profile Photo */}
                 <div className="relative inline-block">
                   <div className="w-32 h-32 rounded-full border-4 border-white bg-blue-600 flex items-center justify-center overflow-hidden">
-                    {profile?.profile_photo_url ? (
+                    {(profileImages.profile_photo_url || profile?.profile_photo_url) ? (
                       <img 
-                        src={profile.profile_photo_url} 
+                        src={profileImages.profile_photo_url || profile.profile_photo_url} 
                         alt="Profile" 
                         className="w-full h-full object-cover"
                       />
@@ -465,23 +536,25 @@ function ProfilePage({ user, onBack }) {
         </div>
       </main>
 
-      {/* Image Upload Modals */}
-      <ImageUploadModal
+      {/* Advanced Photo Editors */}
+      <PhotoEditor
         isOpen={showProfileUpload}
         onClose={() => setShowProfileUpload(false)}
-        onUpload={handleProfilePhotoUpload}
-        uploadType="profile"
-        currentImage={profile?.profile_photo_url}
+        onSave={handleProfilePhotoUpload}
+        aspectRatio={1}
+        cropShape="round"
         title="Upload Profile Photo"
+        recommendedSize="400x400 (1:1)"
       />
 
-      <ImageUploadModal
+      <PhotoEditor
         isOpen={showCoverUpload}
         onClose={() => setShowCoverUpload(false)}
-        onUpload={handleCoverPhotoUpload}
-        uploadType="cover"
-        currentImage={profile?.cover_photo_url}
+        onSave={handleCoverPhotoUpload}
+        aspectRatio={16/9}
+        cropShape="rect"
         title="Upload Cover Photo"
+        recommendedSize="1200x675 (16:9)"
       />
     </div>
   );

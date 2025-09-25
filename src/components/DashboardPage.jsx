@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { supabase } from '../supabaseClient';
 import { postsAPI, likesAPI, commentsAPI, viewsAPI } from '../services/supabasePostsAPI';
 import postsProxy from '../services/postsProxy';
 import PostCreationModal from './PostCreationModal';
 import PostInteractions from './PostInteractions';
+import { useUserProfile } from '../contexts/UserProfileContext';
 import { 
   Home, 
   Users, 
@@ -33,6 +34,7 @@ import {
 } from 'lucide-react';
 
 function DashboardPage({ user, onLogout, onNavigateToProfile, onNavigateToMessaging }) {
+  const { getUserAvatar, getUserCoverImage, getUserInitials } = useUserProfile();
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [educatorProfile, setEducatorProfile] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -323,10 +325,18 @@ function DashboardPage({ user, onLogout, onNavigateToProfile, onNavigateToMessag
               onClick={() => setShowProfileMenu(!showProfileMenu)}
               className="flex flex-col items-center text-gray-600 hover:text-blue-600 transition-colors"
             >
-              <div className="w-6 h-6 bg-blue-600 rounded-full flex items-center justify-center">
-                <span className="text-white text-xs font-medium">
-                  {getAvatarInitials(educatorProfile)}
-                </span>
+              <div className="w-6 h-6 bg-blue-600 rounded-full flex items-center justify-center overflow-hidden">
+                {getUserAvatar(user?.id) ? (
+                  <img 
+                    src={getUserAvatar(user?.id)} 
+                    alt="Profile" 
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <span className="text-white text-xs font-medium">
+                    {getUserInitials(user?.id) || getAvatarInitials(educatorProfile)}
+                  </span>
+                )}
               </div>
               <div className="flex items-center">
                 <span className="text-xs mt-1">Me</span>
@@ -339,10 +349,18 @@ function DashboardPage({ user, onLogout, onNavigateToProfile, onNavigateToMessag
                     {/* Profile Section */}
                     <div className="px-4 py-4 border-b border-gray-100">
                       <div className="flex items-start space-x-3">
-                        <div className="w-16 h-16 bg-blue-600 rounded-full flex items-center justify-center">
-                          <span className="text-white text-xl font-medium">
-                            {getAvatarInitials(educatorProfile)}
-                          </span>
+                        <div className="w-16 h-16 bg-blue-600 rounded-full flex items-center justify-center overflow-hidden">
+                          {getUserAvatar(user?.id) ? (
+                            <img 
+                              src={getUserAvatar(user?.id)} 
+                              alt="Profile" 
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <span className="text-white text-xl font-medium">
+                              {getUserInitials(user?.id) || getAvatarInitials(educatorProfile)}
+                            </span>
+                          )}
                         </div>
                         <div className="flex-1">
                           <h3 className="font-semibold text-gray-900 text-lg">
@@ -430,12 +448,30 @@ function DashboardPage({ user, onLogout, onNavigateToProfile, onNavigateToMessag
           <div className="col-span-3 space-y-4">
             {/* Profile Card */}
             <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
-              <div className="h-16 bg-gradient-to-r from-blue-500 to-purple-600"></div>
-              <div className="px-4 pb-4 -mt-8">
-                <div className="w-16 h-16 bg-blue-600 rounded-full flex items-center justify-center border-4 border-white">
-                  <span className="text-white text-xl font-medium">
-                    {getAvatarInitials(educatorProfile)}
-                  </span>
+              <div className="h-16 relative overflow-hidden">
+                {getUserCoverImage(user?.id) ? (
+                  <img 
+                    src={getUserCoverImage(user?.id)} 
+                    alt="Cover" 
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <div className="w-full h-full bg-gradient-to-r from-blue-500 to-purple-600"></div>
+                )}
+              </div>
+              <div className="px-4 pb-4 -mt-8 relative z-10">
+                <div className="w-16 h-16 bg-blue-600 rounded-full flex items-center justify-center border-4 border-white overflow-hidden relative z-20">
+                  {getUserAvatar(user?.id) ? (
+                    <img 
+                      src={getUserAvatar(user?.id)} 
+                      alt="Profile" 
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <span className="text-white text-xl font-medium">
+                      {getUserInitials(user?.id) || getAvatarInitials(educatorProfile)}
+                    </span>
+                  )}
                 </div>
                 <h3 className="font-semibold text-gray-900 mt-2">{getDisplayName(educatorProfile)}</h3>
                 <p className="text-sm text-gray-600">{formatProfessionalTitle(educatorProfile)}</p>
@@ -500,10 +536,18 @@ function DashboardPage({ user, onLogout, onNavigateToProfile, onNavigateToMessag
             {/* Create Post */}
             <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
               <div className="flex items-center space-x-3">
-                <div className="w-12 h-12 bg-blue-600 rounded-full flex items-center justify-center">
-                  <span className="text-white font-medium">
-                    {getAvatarInitials(educatorProfile)}
-                  </span>
+                <div className="w-12 h-12 bg-blue-600 rounded-full flex items-center justify-center overflow-hidden">
+                  {getUserAvatar(user?.id) ? (
+                    <img 
+                      src={getUserAvatar(user?.id)} 
+                      alt="Profile" 
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <span className="text-white font-medium">
+                      {getUserInitials(user?.id) || getAvatarInitials(educatorProfile)}
+                    </span>
+                  )}
                 </div>
                 <button 
                   onClick={() => setShowPostModal(true)}
@@ -560,13 +604,21 @@ function DashboardPage({ user, onLogout, onNavigateToProfile, onNavigateToMessag
               posts.map((post) => (
                 <div key={post.id} className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
                   <div className="flex items-start space-x-3">
-                    <div className="w-12 h-12 bg-blue-600 rounded-full flex items-center justify-center">
-                      <span className="text-white font-medium">
-                        {post.author ? 
-                          `${post.author.first_name?.charAt(0) || ''}${post.author.last_name?.charAt(0) || ''}`.toUpperCase() :
-                          getAvatarInitials(educatorProfile)
-                        }
-                      </span>
+                    <div className="w-12 h-12 bg-blue-600 rounded-full flex items-center justify-center overflow-hidden">
+                      {getUserAvatar(user?.id) ? (
+                        <img 
+                          src={getUserAvatar(user?.id)} 
+                          alt="Profile" 
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <span className="text-white font-medium">
+                          {post.author ? 
+                            `${post.author.first_name?.charAt(0) || ''}${post.author.last_name?.charAt(0) || ''}`.toUpperCase() :
+                            getUserInitials(user?.id) || getAvatarInitials(educatorProfile)
+                          }
+                        </span>
+                      )}
                     </div>
                     <div className="flex-1">
                       <div className="flex items-center space-x-2">

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { supabase } from '../supabaseClient';
+import authService from '../services/authService';
 import { Eye, EyeOff } from 'lucide-react';
 
 function LoginPage({ onLoginSuccess }) {
@@ -36,22 +37,27 @@ function LoginPage({ onLoginSuccess }) {
           return;
         }
       } else {
-        // Sign in existing user
-        result = await supabase.auth.signInWithPassword({
-          email,
-          password,
-        });
+        // Try auth service first for test credentials
+        result = await authService.login(email, password);
         
         if (result.error) {
-          throw result.error;
+          // Fallback to Supabase
+          result = await supabase.auth.signInWithPassword({
+            email,
+            password,
+          });
+          
+          if (result.error) {
+            throw result.error;
+          }
         }
       }
-      
-      if (result.data.user && onLoginSuccess) {
+      if (result.user && onLoginSuccess) {
+        onLoginSuccess(result.user);
+      } else if (result.data?.user && onLoginSuccess) {
         onLoginSuccess(result.data.user);
       }
     } catch (error) {
-      console.error('Authentication error:', error);
       setError(error.message);
     } finally {
       setLoading(false);

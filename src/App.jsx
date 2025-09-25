@@ -1,11 +1,13 @@
 import { useState, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { supabase } from './supabaseClient';
+import authService from './services/authService';
 import LoginPage from './components/LoginPage';
 import DashboardPage from './components/DashboardPage';
 import ProfilePage from './components/ProfilePage';
 import MessagingPage from './components/MessagingPage';
 import MessengerPopover from './components/MessengerPopover';
+import { UserProfileProvider } from './contexts/UserProfileContext';
 import './App.css';
 
 // Protected Route wrapper component
@@ -48,14 +50,13 @@ function AppContent() {
 
     checkAuth();
 
-    // Listen for auth changes
+    // Listen for auth changes from both services
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (event, session) => {
         setUser(session?.user || null);
         setLoading(false);
         
         if (event === 'SIGNED_IN') {
-          // Only navigate to dashboard if currently on login page
           if (location.pathname === '/login') {
             navigate('/', { replace: true });
           }
@@ -65,7 +66,29 @@ function AppContent() {
       }
     );
 
-    return () => subscription.unsubscribe();
+    // Also listen to auth service changes
+    const authServiceSubscription = authService.onAuthStateChange(
+      (event, user) => {
+        if (event === 'SIGNED_IN' && user) {
+          setUser(user);
+          setLoading(false);
+          if (location.pathname === '/login') {
+            navigate('/', { replace: true });
+          }
+        } else if (event === 'SIGNED_OUT') {
+          setUser(null);
+          navigate('/login', { replace: true });
+        }
+      }
+    );
+
+    // Initialize auth service
+    authService.initialize();
+
+    return () => {
+      subscription.unsubscribe();
+      authServiceSubscription.unsubscribe();
+    };
   }, [navigate, location.pathname]);
 
   const handleLoginSuccess = (user) => {
@@ -74,7 +97,11 @@ function AppContent() {
   };
 
   const handleLogout = async () => {
-    await supabase.auth.signOut();
+    // Logout from both services
+    await Promise.all([
+      supabase.auth.signOut(),
+      authService.logout()
+    ]);
     setUser(null);
     navigate('/login', { replace: true });
   };
@@ -117,7 +144,7 @@ function AppContent() {
   }
 
   return (
-    <>
+    <UserProfileProvider user={user}>
       <Routes>
         {/* Login Route */}
         <Route 
@@ -149,7 +176,9 @@ function AppContent() {
           path="/profile" 
           element={
             <ProtectedRoute user={user}>
-              <ProfilePage user={user} onBack={handleBackToDashboard} />
+              <UserProfileProvider user={user}>
+                <ProfilePage user={user} onBack={handleBackToDashboard} />
+              </UserProfileProvider>
             </ProtectedRoute>
           } 
         />
@@ -212,7 +241,7 @@ function AppContent() {
           user={user}
         />
       )}
-    </>
+    </UserProfileProvider>
   );
 }
 
