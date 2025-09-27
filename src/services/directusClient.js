@@ -1,133 +1,144 @@
-import { createDirectus, rest, authentication, readItems, createItem, updateItem, deleteItem } from '@directus/sdk';
-
-// Create Directus client
-const directus = createDirectus('https://8055-id16b8d8bsignydfu76eb-539e7d3b.manusvm.computer')
-  .with(authentication())
-  .with(rest());
-
-// Authentication credentials
-const DIRECTUS_EMAIL = 'admin@example.com';
-const DIRECTUS_PASSWORD = 'adminpassword';
-
-// Login to Directus
-let isAuthenticated = false;
-
-const authenticateDirectus = async () => {
-  if (isAuthenticated) return;
-  
-  try {
-    await directus.login(DIRECTUS_EMAIL, DIRECTUS_PASSWORD);
-    isAuthenticated = true;
-    console.log('Directus authenticated successfully');
-  } catch (error) {
-    console.error('Directus authentication failed:', error);
-    throw error;
-  }
-};
+// Working Directus client using the exact working API URL
+const DIRECTUS_URL = 'https://teachermeet-directus-cms.onrender.com';
 
 // Posts API functions
 export const postsAPI = {
-  // Get all posts
   async getAllPosts() {
-    await authenticateDirectus();
     try {
-      const posts = await directus.request(readItems('posts', {
-        fields: ['*'],
-        sort: ['-created_at']
+      console.log('📝 Fetching posts from working Directus API...');
+      
+      // Use the exact working URL
+      const response = await fetch(`${DIRECTUS_URL}/items/posts`);
+      
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+      
+      const data = await response.json();
+      console.log('🎯 API Response received:', data);
+      
+      const posts = data.data || [];
+      console.log(`✅ Got ${posts.length} posts from Directus`);
+      
+      if (posts.length > 0) {
+        console.log('📊 First post:', posts[0]);
+      }
+      
+      // Map to expected format for React app
+      const mappedPosts = posts.map(post => ({
+        id: post.id,
+        content: post.content,
+        author_id: post.educator_id,
+        educator_id: post.educator_id,
+        post_type: post.post_type,
+        media_url: post.media_url,
+        likes_count: post.likes_count || 0,
+        comments_count: post.comments_count || 0,
+        shares_count: post.shares_count || 0,
+        views_count: post.views_count || 0,
+        created_at: post.created_at,
+        updated_at: post.updated_at,
+        status: post.status,
+        title: post.title,
+        tags: post.tags
       }));
-      return posts;
+      
+      console.log(`🎯 Returning ${mappedPosts.length} mapped posts to React app`);
+      return mappedPosts;
+      
     } catch (error) {
-      console.error('Error fetching posts:', error);
+      console.error('❌ Error fetching posts:', error);
       return [];
     }
   },
 
-  // Create a new post
   async createPost(postData) {
-    await authenticateDirectus();
     try {
-      const post = await directus.request(createItem('posts', postData));
-      return post;
+      // For creating posts, we might need authentication
+      const response = await fetch(`${DIRECTUS_URL}/items/posts`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(postData)
+      });
+      
+      const data = await response.json();
+      return data.data;
     } catch (error) {
       console.error('Error creating post:', error);
       throw error;
     }
   },
 
-  // Update a post
-  async updatePost(postId, postData) {
-    await authenticateDirectus();
+  async getPostsByEducator(educatorId) {
     try {
-      const post = await directus.request(updateItem('posts', postId, postData));
-      return post;
+      const response = await fetch(`${DIRECTUS_URL}/items/posts?filter[educator_id][_eq]=${educatorId}`);
+      const data = await response.json();
+      return data.data || [];
     } catch (error) {
-      console.error('Error updating post:', error);
-      throw error;
-    }
-  },
-
-  // Delete a post
-  async deletePost(postId) {
-    await authenticateDirectus();
-    try {
-      await directus.request(deleteItem('posts', postId));
-      return true;
-    } catch (error) {
-      console.error('Error deleting post:', error);
-      throw error;
+      console.error('Error fetching posts by educator:', error);
+      return [];
     }
   }
 };
 
 // Likes API functions
 export const likesAPI = {
-  // Get likes for a post
   async getPostLikes(postId) {
-    await authenticateDirectus();
     try {
-      const likes = await directus.request(readItems('post_likes', {
-        filter: { post_id: { _eq: postId } },
-        fields: ['*']
-      }));
-      return likes;
+      const response = await fetch(`${DIRECTUS_URL}/items/post_likes?filter[post_id][_eq]=${postId}`);
+      const data = await response.json();
+      return data.data || [];
     } catch (error) {
       console.error('Error fetching likes:', error);
       return [];
     }
   },
 
-  // Add a like
-  async addLike(postId, userId) {
-    await authenticateDirectus();
+  async getUserLikes(userId) {
     try {
-      const like = await directus.request(createItem('post_likes', {
-        post_id: postId,
-        user_id: userId
-      }));
-      return like;
+      const response = await fetch(`${DIRECTUS_URL}/items/post_likes?filter[user_id][_eq]=${userId}&fields=post_id`);
+      const data = await response.json();
+      return data.data || [];
+    } catch (error) {
+      console.error('Error fetching user likes:', error);
+      return [];
+    }
+  },
+
+  async addLike(postId, userId) {
+    try {
+      const response = await fetch(`${DIRECTUS_URL}/items/post_likes`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          post_id: postId,
+          user_id: userId
+        })
+      });
+      
+      const data = await response.json();
+      return data.data;
     } catch (error) {
       console.error('Error adding like:', error);
       throw error;
     }
   },
 
-  // Remove a like
   async removeLike(postId, userId) {
-    await authenticateDirectus();
     try {
-      // First find the like record
-      const likes = await directus.request(readItems('post_likes', {
-        filter: { 
-          post_id: { _eq: postId },
-          user_id: { _eq: userId }
-        }
-      }));
+      // First find the like
+      const likes = await this.getPostLikes(postId);
+      const userLike = likes.find(like => like.user_id === userId);
       
-      if (likes.length > 0) {
-        await directus.request(deleteItem('post_likes', likes[0].id));
-        return true;
+      if (userLike) {
+        await fetch(`${DIRECTUS_URL}/items/post_likes/${userLike.id}`, {
+          method: 'DELETE'
+        });
       }
-      return false;
     } catch (error) {
       console.error('Error removing like:', error);
       throw error;
@@ -137,61 +148,35 @@ export const likesAPI = {
 
 // Comments API functions
 export const commentsAPI = {
-  // Get comments for a post
   async getPostComments(postId) {
-    await authenticateDirectus();
     try {
-      const comments = await directus.request(readItems('post_comments', {
-        filter: { post_id: { _eq: postId } },
-        fields: ['*'],
-        sort: ['created_at']
-      }));
-      return comments;
+      const response = await fetch(`${DIRECTUS_URL}/items/post_comments?filter[post_id][_eq]=${postId}&sort=-created_at`);
+      const data = await response.json();
+      return data.data || [];
     } catch (error) {
       console.error('Error fetching comments:', error);
       return [];
     }
   },
 
-  // Add a comment
   async addComment(postId, userId, content) {
-    await authenticateDirectus();
     try {
-      const comment = await directus.request(createItem('post_comments', {
-        post_id: postId,
-        user_id: userId,
-        content: content
-      }));
-      return comment;
+      const response = await fetch(`${DIRECTUS_URL}/items/post_comments`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          post_id: postId,
+          user_id: userId,
+          content: content
+        })
+      });
+      
+      const data = await response.json();
+      return data.data;
     } catch (error) {
       console.error('Error adding comment:', error);
-      throw error;
-    }
-  },
-
-  // Update a comment
-  async updateComment(commentId, content) {
-    await authenticateDirectus();
-    try {
-      const comment = await directus.request(updateItem('post_comments', commentId, {
-        content: content,
-        updated_at: new Date().toISOString()
-      }));
-      return comment;
-    } catch (error) {
-      console.error('Error updating comment:', error);
-      throw error;
-    }
-  },
-
-  // Delete a comment
-  async deleteComment(commentId) {
-    await authenticateDirectus();
-    try {
-      await directus.request(deleteItem('post_comments', commentId));
-      return true;
-    } catch (error) {
-      console.error('Error deleting comment:', error);
       throw error;
     }
   }
@@ -199,47 +184,24 @@ export const commentsAPI = {
 
 // Views API functions
 export const viewsAPI = {
-  // Record a view
-  async recordView(postId, userId) {
-    await authenticateDirectus();
+  async addView(postId, userId) {
     try {
-      // Check if view already exists
-      const existingViews = await directus.request(readItems('post_views', {
-        filter: { 
-          post_id: { _eq: postId },
-          user_id: { _eq: userId }
-        }
-      }));
-
-      if (existingViews.length === 0) {
-        const view = await directus.request(createItem('post_views', {
+      const response = await fetch(`${DIRECTUS_URL}/items/post_views`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
           post_id: postId,
           user_id: userId
-        }));
-        return view;
-      }
-      return existingViews[0];
+        })
+      });
+      
+      const data = await response.json();
+      return data.data;
     } catch (error) {
-      console.error('Error recording view:', error);
+      console.error('Error adding view:', error);
       throw error;
-    }
-  },
-
-  // Get view count for a post
-  async getViewCount(postId) {
-    await authenticateDirectus();
-    try {
-      const views = await directus.request(readItems('post_views', {
-        filter: { post_id: { _eq: postId } },
-        aggregate: { count: 'id' }
-      }));
-      return views[0]?.count || 0;
-    } catch (error) {
-      console.error('Error fetching view count:', error);
-      return 0;
     }
   }
 };
-
-export default directus;
-

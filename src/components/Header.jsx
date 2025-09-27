@@ -1,10 +1,10 @@
-import { Search, Home, Users, BookOpen, MessageCircle, Bell, Menu, Users2, UserCircle2, LogOut } from 'lucide-react'
+import { Search, Home, Users, BookOpen, MessageCircle, Bell, Menu, Users2, UserCircle2, LogOut, GraduationCap } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import logoImage from '../assets/logo.png'
 
-export default function Header({ onLogout, user }) {
+export default function Header({ onLogout, user, onNavigateToClasses, onNavigateToHome }) {
   return (
     <header className="header-white sticky top-0 z-50">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -32,7 +32,7 @@ export default function Header({ onLogout, user }) {
 
           {/* Navigation Icons */}
           <nav className="hidden md:flex items-center space-x-2">
-            <Button variant="ghost" size="sm" className="nav-item-cobalt">
+            <Button variant="ghost" size="sm" className="nav-item-cobalt" onClick={onNavigateToHome}>
               <Home className="h-5 w-5" />
               <span className="ml-1">Home</span>
             </Button>
@@ -56,6 +56,10 @@ export default function Header({ onLogout, user }) {
               <Badge className="absolute -top-1 -right-1 h-5 w-5 rounded-full bg-cobalt text-white text-xs flex items-center justify-center">
                 5
               </Badge>
+            </Button>
+            <Button variant="ghost" size="sm" className="nav-item-cobalt" onClick={onNavigateToClasses}>
+              <GraduationCap className="h-5 w-5" />
+              <span className="ml-1">Come to Class</span>
             </Button>
             <Button variant="ghost" size="sm" className="nav-item-cobalt relative">
               <MessageCircle className="h-5 w-5" />

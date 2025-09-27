@@ -1,119 +1,105 @@
-// Posts Proxy Service - Alternative API to handle CORS issues
+// Posts Proxy Service - Working approach with proper error handling
 import { supabase } from '../supabaseClient';
 
-// Create a proxy service that handles API calls with better error handling
 export const postsProxy = {
   async getAllPosts() {
     try {
-      console.log('Fetching posts through proxy...');
+      console.log('🔍 Fetching posts from Supabase...');
       
-      // Try direct Supabase call first
-      const { data, error } = await supabase
-        .from('posts')
-        .select(`
-          *,
-          author:educators(id, first_name, last_name, title, institution, subjects)
-        `)
-        .order('created_at', { ascending: false });
-
-      if (error) {
-        console.error('Supabase error:', error);
-        
-        // If CORS error, try alternative approach
-        if (error.message && error.message.includes('CORS')) {
-          console.log('CORS error detected, trying alternative approach...');
-          return await this.getPostsAlternative();
-        }
-        
-        throw error;
+      // Use the working alternative approach (separate queries)
+      const posts = await this.getPostsAlternative();
+      
+      if (posts && posts.length > 0) {
+        console.log('✅ Posts fetched successfully:', posts.length);
+        return posts;
       }
-
-      console.log('Posts fetched successfully:', data?.length || 0, 'posts');
-      return data || [];
+      
+      console.log('⚠️ No posts returned from database');
+      return [];
     } catch (error) {
-      console.error('Error in postsProxy.getAllPosts:', error);
-      
-      // Try alternative approach on any error
-      try {
-        return await this.getPostsAlternative();
-      } catch (altError) {
-        console.error('Alternative approach also failed:', altError);
-        return [];
-      }
+      console.error('❌ Error in postsProxy.getAllPosts:', error);
+      return [];
     }
   },
 
   async getPostsAlternative() {
     try {
-      console.log('Trying alternative posts fetch...');
+      console.log('🔄 Using alternative posts fetching approach...');
       
-      // Try a simpler query first
+      // Fetch posts and educators separately
       const { data: posts, error: postsError } = await supabase
         .from('posts')
         .select('*')
         .order('created_at', { ascending: false });
 
       if (postsError) {
-        throw postsError;
+        console.error('❌ Error fetching posts:', postsError);
+        return [];
       }
 
-      // Then get authors separately
       const { data: educators, error: educatorsError } = await supabase
         .from('educators')
-        .select('id, first_name, last_name, title, institution, subjects');
+        .select('id, name, title, profile_photo_url');
 
       if (educatorsError) {
-        console.warn('Could not fetch educators:', educatorsError);
-        // Return posts without author info
-        return posts?.map(post => ({
+        console.error('❌ Error fetching educators:', educatorsError);
+        // Return posts without educator info but with validation
+        return (posts || []).map(post => ({
           ...post,
+          educators: null,
           author: null
-        })) || [];
+        }));
       }
 
       // Manually join the data
-      const postsWithAuthors = posts?.map(post => {
-        const author = educators?.find(edu => edu.id === post.educator_id);
+      const postsWithEducators = (posts || []).map(post => {
+        const educator = educators?.find(edu => edu.id === post.educator_id);
         return {
           ...post,
-          author: author || null
+          educators: educator || null,
+          author: educator ? {
+            id: educator.id,
+            first_name: educator.name?.split(' ')[0] || '',
+            last_name: educator.name?.split(' ').slice(1).join(' ') || '',
+            title: educator.title,
+            profile_photo_url: educator.profile_photo_url
+          } : null
         };
-      }) || [];
+      });
 
-      console.log('Alternative fetch successful:', postsWithAuthors.length, 'posts');
-      return postsWithAuthors;
+      console.log('✅ Alternative approach successful:', postsWithEducators.length, 'posts');
+      return postsWithEducators;
+      
     } catch (error) {
-      console.error('Alternative approach failed:', error);
-      throw error;
+      console.error('❌ Error in alternative approach:', error);
+      return [];
     }
   },
 
   async createPost(postData) {
     try {
-      console.log('Creating post through proxy...', postData);
-      
-      // Remove any id field to let the database auto-generate it
-      const { id, ...cleanPostData } = postData;
+      console.log('📝 Creating post...', postData);
       
       const { data, error } = await supabase
         .from('posts')
         .insert([{
-          ...cleanPostData,
+          ...postData,
           created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString()
+          updated_at: new Date().toISOString(),
+          status: 'published'
         }])
         .select()
         .single();
 
       if (error) {
-        console.error('Error creating post:', error);
+        console.error('❌ Error creating post:', error);
         throw error;
       }
 
-      console.log('Post created successfully:', data);
+      console.log('✅ Post created successfully:', data);
       return data;
     } catch (error) {
-      console.error('Error in postsProxy.createPost:', error);
+      console.error('❌ Error in postsProxy.createPost:', error);
       throw error;
     }
   }
@@ -121,4 +107,3 @@ export const postsProxy = {
 
 // Export as default for easy importing
 export default postsProxy;
-

@@ -6,6 +6,7 @@ import LoginPage from './components/LoginPage';
 import DashboardPage from './components/DashboardPage';
 import ProfilePage from './components/ProfilePage';
 import MessagingPage from './components/MessagingPage';
+import ClassesPage from './components/ClassesPage';
 import MessengerPopover from './components/MessengerPopover';
 import { UserProfileProvider } from './contexts/UserProfileContext';
 import './App.css';
@@ -127,6 +128,10 @@ function AppContent() {
     navigate('/openings');
   };
 
+  const handleNavigateToClasses = () => {
+    navigate('/classes');
+  };
+
   const handleBackToDashboard = () => {
     navigate('/');
   };
@@ -166,6 +171,8 @@ function AppContent() {
                 onNavigateToMessaging={handleNavigateToMessaging}
                 onNavigateToConnects={handleNavigateToConnects}
                 onNavigateToOpenings={handleNavigateToOpenings}
+                onNavigateToClasses={handleNavigateToClasses}
+                onNavigateToHome={handleBackToDashboard}
               />
             </ProtectedRoute>
           } 
@@ -205,6 +212,8 @@ function AppContent() {
                 onNavigateToMessaging={handleNavigateToMessaging}
                 onNavigateToConnects={handleNavigateToConnects}
                 onNavigateToOpenings={handleNavigateToOpenings}
+                onNavigateToClasses={handleNavigateToClasses}
+                onNavigateToHome={handleBackToDashboard}
                 currentPage="connects"
               />
             </ProtectedRoute>
@@ -223,7 +232,28 @@ function AppContent() {
                 onNavigateToMessaging={handleNavigateToMessaging}
                 onNavigateToConnects={handleNavigateToConnects}
                 onNavigateToOpenings={handleNavigateToOpenings}
+                onNavigateToClasses={handleNavigateToClasses}
+                onNavigateToHome={handleBackToDashboard}
                 currentPage="openings"
+              />
+            </ProtectedRoute>
+          } 
+        />
+        
+        {/* Classes Route */}
+        <Route 
+          path="/classes" 
+          element={
+            <ProtectedRoute user={user}>
+              <ClassesPage 
+                user={user} 
+                onLogout={handleLogout} 
+                onNavigateToProfile={handleNavigateToProfile}
+                onNavigateToMessaging={handleNavigateToMessaging}
+                onNavigateToHome={handleBackToDashboard}
+                onNavigateToConnects={handleNavigateToConnects}
+                onNavigateToOpenings={handleNavigateToOpenings}
+                onNavigateToClasses={handleNavigateToClasses}
               />
             </ProtectedRoute>
           } 
