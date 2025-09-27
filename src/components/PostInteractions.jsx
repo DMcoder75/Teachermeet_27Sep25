@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useUserProfile } from '../contexts/UserProfileContext';
 import commentsAPI from '../services/commentsAPI';
 import { 
   Heart, 
@@ -14,6 +15,7 @@ import {
 } from 'lucide-react';
 
 function PostInteractions({ post, user, onUpdatePost }) {
+  const { getUserAvatar, getUserInitials } = useUserProfile();
   const [showComments, setShowComments] = useState(false);
   const [showReactions, setShowReactions] = useState(false);
   const [newComment, setNewComment] = useState('');
@@ -245,8 +247,76 @@ function PostInteractions({ post, user, onUpdatePost }) {
   ];
 
   return (
-    <div className="border-t border-gray-200 pt-3 group">{/* Added group class for hover effect */}
-      {/* Reaction and Comment Counts */}
+    <div className="bg-white rounded-lg shadow-sm border border-gray-200 mb-4">
+      {/* Post Header */}
+      <div className="p-4 pb-0">
+        <div className="flex items-start space-x-3">
+          {/* User Avatar */}
+          {(() => {
+            // Check if this is the current user's post and get their avatar
+            const isCurrentUserPost = post.author_id === user?.id || 
+                                    post.educator_id === user?.id ||
+                                    (post.author_name && post.author_name.includes('James Miller'));
+            
+            const avatarUrl = isCurrentUserPost ? getUserAvatar(user?.id) : post.author_avatar;
+            
+            if (avatarUrl) {
+              return (
+                <img 
+                  src={avatarUrl} 
+                  alt={post.author_name}
+                  className="w-10 h-10 rounded-full object-cover flex-shrink-0"
+                />
+              );
+            } else {
+              const initials = isCurrentUserPost ? 
+                getUserInitials(user?.id) : 
+                (post.author_name ? post.author_name.split(' ').map(n => n[0]).join('').toUpperCase() : 'ED');
+              
+              return (
+                <div className="w-10 h-10 bg-blue-500 rounded-full flex items-center justify-center text-white font-medium flex-shrink-0">
+                  {initials}
+                </div>
+              );
+            }
+          })()}
+          <div className="flex-1">
+            <div className="flex items-center space-x-2">
+              <h3 className="font-semibold text-gray-900">
+                {post.author_name || `Educator ${post.educator_id || post.author_id}`}
+              </h3>
+              <span className="text-gray-500">•</span>
+              <span className="text-sm text-gray-500">
+                {formatTimestamp(post.created_at)}
+              </span>
+            </div>
+            <p className="text-sm text-gray-600">{post.author_title || 'Professional Educator'}</p>
+          </div>
+        </div>
+      </div>
+
+      {/* Post Content */}
+      <div className="px-4 py-3">
+        {post.title && (
+          <h2 className="text-lg font-semibold text-gray-900 mb-2">{post.title}</h2>
+        )}
+        {post.content && (
+          <p className="text-gray-800 whitespace-pre-wrap leading-relaxed">{post.content}</p>
+        )}
+        {post.media_url && (
+          <div className="mt-3">
+            <img 
+              src={post.media_url} 
+              alt="Post media" 
+              className="w-full rounded-lg max-h-96 object-cover"
+            />
+          </div>
+        )}
+      </div>
+
+      {/* Post Interactions */}
+      <div className="border-t border-gray-200 pt-3 px-4 pb-4 group">{/* Added group class for hover effect */}
+        {/* Reaction and Comment Counts */}
       <div className="flex items-center justify-between text-sm text-gray-600 mb-3">
         <div className="flex items-center space-x-4">
           {/* Reactions Count */}
@@ -499,6 +569,7 @@ function PostInteractions({ post, user, onUpdatePost }) {
           )}
         </div>
       )}
+      </div>
     </div>
   );
 }

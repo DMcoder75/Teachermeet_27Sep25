@@ -19,8 +19,10 @@ function DashboardPage({ user, onLogout, onNavigateToProfile, onNavigateToMessag
   
   // CMS state variables
   const [posts, setPosts] = useState([]);
-  const [showPostModal, setShowPostModal] = useState(false);
   const [postsLoading, setPostsLoading] = useState(true);
+  const [lastFetchTime, setLastFetchTime] = useState(null);
+  const [isInitialLoad, setIsInitialLoad] = useState(true);
+  const [showPostModal, setShowPostModal] = useState(false);
   const [likedPosts, setLikedPosts] = useState(new Set());
   const [showComments, setShowComments] = useState({});
   const [newComment, setNewComment] = useState({});
@@ -54,13 +56,17 @@ function DashboardPage({ user, onLogout, onNavigateToProfile, onNavigateToMessag
     loadEducatorProfile();
   }, [user]);
 
-  // Load posts
+  // Initial posts load
   useEffect(() => {
-    const loadPosts = async () => {
+    const loadInitialPosts = async () => {
+      if (!isInitialLoad) return;
+      
       try {
         setPostsLoading(true);
         const fetchedPosts = await postsAPI.getAllPosts();
         setPosts(fetchedPosts || []);
+        setLastFetchTime(new Date().toISOString());
+        setIsInitialLoad(false);
         
         // Load liked posts for current user
         if (user?.id) {
@@ -68,15 +74,50 @@ function DashboardPage({ user, onLogout, onNavigateToProfile, onNavigateToMessag
           setLikedPosts(new Set(userLikes.map(like => like.post_id)));
         }
       } catch (error) {
-        console.error('Error loading posts:', error);
+        console.error('Error loading initial posts:', error);
         setPosts([]);
       } finally {
         setPostsLoading(false);
       }
     };
 
-    loadPosts();
-  }, [user]);
+    loadInitialPosts();
+  }, [user, isInitialLoad]);
+
+  // Incremental posts loading (check for new posts every 30 seconds)
+  useEffect(() => {
+    if (isInitialLoad || !lastFetchTime) return;
+
+    const checkForNewPosts = async () => {
+      try {
+        // Silently fetch new posts without showing loading indicator
+        const newPosts = await postsAPI.getNewPosts(lastFetchTime);
+        
+        if (newPosts && newPosts.length > 0) {
+          console.log(`🆕 Found ${newPosts.length} new posts, adding to top`);
+          
+          // Add new posts to the top of the existing posts
+          setPosts(prevPosts => {
+            // Remove duplicates and merge
+            const existingIds = new Set(prevPosts.map(p => p.id));
+            const uniqueNewPosts = newPosts.filter(p => !existingIds.has(p.id));
+            return [...uniqueNewPosts, ...prevPosts];
+          });
+          
+          // Update last fetch time
+          setLastFetchTime(new Date().toISOString());
+        }
+      } catch (error) {
+        console.error('Error checking for new posts:', error);
+      }
+    };
+
+    // Check immediately, then every 30 seconds
+    checkForNewPosts();
+    const interval = setInterval(checkForNewPosts, 30000);
+
+    return () => clearInterval(interval);
+  }, [lastFetchTime, isInitialLoad]);
 
   const handleCreatePost = () => {
     setShowPostModal(true);
@@ -84,11 +125,14 @@ function DashboardPage({ user, onLogout, onNavigateToProfile, onNavigateToMessag
 
   const handlePostCreated = async (newPost) => {
     try {
-      const refreshedPosts = await postsAPI.getAllPosts();
-      setPosts(refreshedPosts || []);
+      // Instead of fetching all posts, just add the new post to the top
+      if (newPost) {
+        setPosts(prevPosts => [newPost, ...prevPosts]);
+        setLastFetchTime(new Date().toISOString());
+      }
       setShowPostModal(false);
     } catch (error) {
-      console.error('Error refreshing posts:', error);
+      console.error('Error adding new post:', error);
     }
   };
 
@@ -180,6 +224,7 @@ function DashboardPage({ user, onLogout, onNavigateToProfile, onNavigateToMessag
         onNavigateToClasses={onNavigateToClasses}
         onNavigateToMessaging={onNavigateToMessaging}
         onNavigateToProfile={onNavigateToProfile}
+        onLogout={onLogout}
         currentPage={currentPage}
       />
 
@@ -231,7 +276,7 @@ function DashboardPage({ user, onLogout, onNavigateToProfile, onNavigateToMessag
             </div>
 
             {/* Posts Feed */}
-            {postsLoading ? (
+            {postsLoading && isInitialLoad ? (
               <div className="text-center py-8">
                 <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
                 <p className="text-gray-600 mt-4">Loading posts...</p>

@@ -1,10 +1,20 @@
-import { Search, Home, Users, BookOpen, MessageCircle, Bell, Menu, Users2, UserCircle2, LogOut, GraduationCap } from 'lucide-react'
+import { Search, Home, Users, BookOpen, MessageCircle, Bell, Menu, Users2, UserCircle2, LogOut, GraduationCap, ChevronDown } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { useUserProfile } from '../contexts/UserProfileContext'
 import logoImage from '../assets/logo.png'
 
-export default function Header({ onLogout, user, onNavigateToClasses, onNavigateToHome }) {
+export default function Header({ onLogout, user, onNavigateToClasses, onNavigateToHome, onNavigateToProfile }) {
+  const { getUserAvatar, getUserInitials, getUserDisplayName } = useUserProfile();
+
   return (
     <header className="header-white sticky top-0 z-50">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -75,14 +85,47 @@ export default function Header({ onLogout, user, onNavigateToClasses, onNavigate
                 7
               </Badge>
             </Button>
-            <Button variant="ghost" size="sm" className="nav-item-cobalt">
-              <UserCircle2 className="h-5 w-5" />
-              <span className="ml-1">Profile</span>
-            </Button>
-            <Button variant="ghost" size="sm" className="nav-item-cobalt" onClick={onLogout}>
-              <LogOut className="h-5 w-5" />
-              <span className="ml-1">Logout</span>
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="sm" className="nav-item-cobalt flex items-center space-x-2">
+                  <div className="w-6 h-6 bg-blue-600 rounded-full flex items-center justify-center overflow-hidden">
+                    {getUserAvatar(user?.id) ? (
+                      <img 
+                        src={getUserAvatar(user?.id)} 
+                        alt="Profile" 
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <span className="text-white text-xs font-medium">
+                        {getUserInitials(user?.id) || 'JM'}
+                      </span>
+                    )}
+                  </div>
+                  <span className="ml-1">Me</span>
+                  <ChevronDown className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56 z-[9999]" sideOffset={5}>
+                <div className="px-3 py-2">
+                  <p className="text-sm font-medium">{getUserDisplayName() || 'James Miller'}</p>
+                  <p className="text-xs text-muted-foreground">{user?.email || 'james.miller@harvard.edu'}</p>
+                </div>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={onNavigateToProfile} className="cursor-pointer">
+                  <UserCircle2 className="mr-2 h-4 w-4" />
+                  <span>View Profile</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={onNavigateToProfile} className="cursor-pointer">
+                  <UserCircle2 className="mr-2 h-4 w-4" />
+                  <span>Edit Profile</span>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={onLogout} className="cursor-pointer text-red-600">
+                  <LogOut className="mr-2 h-4 w-4" />
+                  <span>Logout</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </nav>
 
           {/* Mobile Menu Button */}

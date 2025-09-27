@@ -6,8 +6,18 @@ import {
   Users, 
   Briefcase, 
   BookOpen, 
-  MessageCircle 
+  MessageCircle,
+  ChevronDown,
+  UserCircle2,
+  LogOut
 } from 'lucide-react';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 
 function AppHeader({ 
   user, 
@@ -17,6 +27,7 @@ function AppHeader({
   onNavigateToClasses, 
   onNavigateToMessaging, 
   onNavigateToProfile,
+  onLogout,
   currentPage = 'home' 
 }) {
   const { getUserAvatar, getUserInitials } = useUserProfile();
@@ -105,27 +116,49 @@ function AppHeader({
               <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">2</span>
             </a>
             <div className="relative">
-              <button 
-                onClick={() => onNavigateToProfile && onNavigateToProfile()}
-                className="flex flex-col items-center text-gray-600 hover:text-blue-600 transition-colors"
-              >
-                <div className="w-6 h-6 bg-blue-600 rounded-full flex items-center justify-center overflow-hidden">
-                  {getUserAvatar(user?.id) ? (
-                    <img 
-                      src={getUserAvatar(user?.id)} 
-                      alt="Profile" 
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <span className="text-white text-xs font-medium">
-                      {getUserInitials(user?.id) || 'JM'}
-                    </span>
-                  )}
-                </div>
-                <div className="flex items-center">
-                  <span className="text-xs mt-1">Me</span>
-                </div>
-              </button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button className="flex flex-col items-center text-gray-600 hover:text-blue-600 transition-colors">
+                    <div className="w-6 h-6 bg-blue-600 rounded-full flex items-center justify-center overflow-hidden">
+                      {getUserAvatar(user?.id) ? (
+                        <img 
+                          src={getUserAvatar(user?.id)} 
+                          alt="Profile" 
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <span className="text-white text-xs font-medium">
+                          {getUserInitials(user?.id) || 'JM'}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center">
+                      <span className="text-xs mt-1">Me</span>
+                      <ChevronDown className="h-3 w-3 ml-1" />
+                    </div>
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-56 z-[9999]" sideOffset={5}>
+                  <div className="px-3 py-2">
+                    <p className="text-sm font-medium">James Miller</p>
+                    <p className="text-xs text-muted-foreground">{user?.email || 'james.miller@harvard.edu'}</p>
+                  </div>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={onNavigateToProfile} className="cursor-pointer">
+                    <UserCircle2 className="mr-2 h-4 w-4" />
+                    <span>View Profile</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={onNavigateToProfile} className="cursor-pointer">
+                    <UserCircle2 className="mr-2 h-4 w-4" />
+                    <span>Edit Profile</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={onLogout} className="cursor-pointer text-red-600">
+                    <LogOut className="mr-2 h-4 w-4" />
+                    <span>Logout</span>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           </nav>
         </div>
